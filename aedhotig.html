@@ -1,0 +1,1032 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>С наступающим Новым годом! &amp; ВАЗ-2108</title>
+  <style>
+    :root {
+      --bg: #060a14;
+      --gold: #ffd166;
+      --snow: #f1f6ff;
+      --panel-bg: rgba(10, 16, 28, 0.72);
+      --panel-border: rgba(200, 224, 255, 0.16);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--snow);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    }
+
+    /* Тёмный зимний ночной фон с мягким радиальным градиентом */
+    .bg-glow {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      background:
+        radial-gradient(circle at 50% 34%, rgba(255, 209, 102, 0.11) 0%, rgba(28, 66, 118, 0.16) 36%, rgba(6, 10, 20, 0) 70%),
+        radial-gradient(circle at 50% 78%, rgba(30, 92, 92, 0.16) 0%, rgba(6, 10, 20, 0) 65%),
+        #060a14;
+    }
+
+    /* Canvas для падающего снега и искр по тапу */
+    #fx-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+      pointer-events: none;
+    }
+
+    /* Контейнер главной SVG-сцены */
+    .stage {
+      position: fixed;
+      inset: 0;
+      z-index: 2;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    #scene-svg {
+      width: 100%;
+      height: 100%;
+      max-width: 680px;
+      max-height: 920px;
+      display: block;
+      overflow: visible;
+    }
+
+    /* Анимация появления ёлки снизу вверх */
+    .tree-anim {
+      transform-origin: 250px 456px;
+      animation: treeGrow 1.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    .garlands-anim {
+      opacity: 0;
+      animation: garlandsFadeIn 1.1s ease-out 1.1s forwards;
+    }
+
+    .gifts-anim {
+      transform-origin: 250px 456px;
+      opacity: 0;
+      animation: giftsPop 0.9s cubic-bezier(0.22, 1, 0.36, 1) 0.85s forwards;
+    }
+
+    .star-pulse {
+      transform-origin: 250px 104px;
+      animation: starPulse 2.8s ease-in-out infinite;
+    }
+
+    .bulb-a {
+      animation: twinkleA 1.9s ease-in-out infinite;
+    }
+    .bulb-b {
+      animation: twinkleB 2.3s ease-in-out infinite 0.55s;
+    }
+    .bulb-c {
+      animation: twinkleC 2.1s ease-in-out infinite 1.1s;
+    }
+
+    @keyframes treeGrow {
+      0% {
+        transform: translateY(28px) scale(0.84, 0.18);
+        opacity: 0;
+      }
+      45% {
+        opacity: 1;
+      }
+      100% {
+        transform: translateY(0) scale(1, 1);
+        opacity: 1;
+      }
+    }
+
+    @keyframes garlandsFadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
+    @keyframes giftsPop {
+      0% {
+        transform: scale(0.75) translateY(10px);
+        opacity: 0;
+      }
+      100% {
+        transform: scale(1) translateY(0);
+        opacity: 1;
+      }
+    }
+
+    @keyframes starPulse {
+      0%, 100% {
+        transform: scale(1);
+        opacity: 0.96;
+      }
+      50% {
+        transform: scale(1.09);
+        opacity: 1;
+      }
+    }
+
+    @keyframes twinkleA {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.35; }
+    }
+    @keyframes twinkleB {
+      0%, 100% { opacity: 0.4; }
+      50% { opacity: 1; }
+    }
+    @keyframes twinkleC {
+      0%, 100% { opacity: 0.9; }
+      45% { opacity: 0.28; }
+    }
+
+    /* Атмосферная подпись сверху */
+    .hud-top {
+      position: fixed;
+      top: max(14px, env(safe-area-inset-top));
+      left: 0;
+      right: 0;
+      z-index: 4;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      pointer-events: none;
+      text-align: center;
+      padding: 0 12px;
+    }
+
+    .hud-title {
+      font-size: clamp(0.92rem, 3.6vw, 1.18rem);
+      font-weight: 600;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: #fff6df;
+      text-shadow:
+        0 0 10px rgba(255, 209, 102, 0.7),
+        0 0 26px rgba(255, 209, 102, 0.32),
+        0 0 42px rgba(75, 195, 255, 0.16);
+    }
+
+    .hud-sub {
+      margin-top: 4px;
+      font-size: clamp(0.66rem, 2.4vw, 0.76rem);
+      letter-spacing: 0.08em;
+      color: rgba(205, 224, 248, 0.62);
+    }
+
+    /* Компактная стеклянная панель снизу */
+    .controls {
+      position: fixed;
+      bottom: max(14px, env(safe-area-inset-bottom));
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 5;
+      display: flex;
+      flex-wrap: nowrap;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 6px 8px;
+      max-width: calc(100vw - 12px);
+      border-radius: 999px;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      box-shadow: 0 10px 34px rgba(0, 0, 0, 0.65), 0 0 24px rgba(100, 175, 255, 0.08);
+    }
+
+    .btn {
+      appearance: none;
+      border: 1px solid rgba(255, 255, 255, 0.13);
+      background: rgba(16, 24, 38, 0.85);
+      color: rgba(242, 247, 255, 0.94);
+      font-family: inherit;
+      font-size: clamp(0.66rem, 2.5vw, 0.78rem);
+      font-weight: 500;
+      letter-spacing: 0.02em;
+      padding: 8px 11px;
+      border-radius: 999px;
+      cursor: pointer;
+      white-space: nowrap;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      transition: transform 0.14s ease, border-color 0.2s ease, box-shadow 0.2s ease, color 0.2s ease;
+    }
+
+    .btn:hover {
+      border-color: rgba(130, 200, 255, 0.55);
+      box-shadow: 0 0 12px rgba(130, 200, 255, 0.22);
+    }
+
+    .btn:active {
+      transform: scale(0.93);
+    }
+
+    .btn.active {
+      border-color: rgba(100, 224, 178, 0.72);
+      color: #c8ffea;
+      box-shadow: 0 0 14px rgba(100, 224, 178, 0.28);
+    }
+
+    .btn-horn {
+      border-color: rgba(255, 209, 102, 0.44);
+      color: #ffe39b;
+    }
+
+    .btn-horn:hover {
+      border-color: rgba(255, 209, 102, 0.88);
+      box-shadow: 0 0 14px rgba(255, 209, 102, 0.3);
+    }
+
+    @media (max-width: 400px) {
+      .controls {
+        gap: 4px;
+        padding: 5px 6px;
+      }
+      .btn {
+        padding: 7px 8px;
+        font-size: 0.62rem;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="bg-glow"></div>
+  <canvas id="fx-canvas"></canvas>
+
+  <header class="hud-top">
+    <div class="hud-title">С наступающим Новым годом!</div>
+    <div class="hud-sub">тапни по экрану для золотых и снежных искр</div>
+  </header>
+
+  <main class="stage" id="stage" aria-label="Новогодняя ёлка и зелёная ВАЗ-2108">
+    <svg id="scene-svg" viewBox="0 0 500 580" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <!-- Хвоя ёлки -->
+        <linearGradient id="treeTier1" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#2ea36c" />
+          <stop offset="55%" stop-color="#176946" />
+          <stop offset="100%" stop-color="#0b3b27" />
+        </linearGradient>
+        <linearGradient id="treeTier2" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#258f5e" />
+          <stop offset="55%" stop-color="#12583a" />
+          <stop offset="100%" stop-color="#093020" />
+        </linearGradient>
+        <linearGradient id="treeTier3" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#1e7d52" />
+          <stop offset="60%" stop-color="#0f4930" />
+          <stop offset="100%" stop-color="#07281a" />
+        </linearGradient>
+        <linearGradient id="trunkGrad" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stop-color="#3b2214" />
+          <stop offset="45%" stop-color="#6a4026" />
+          <stop offset="100%" stop-color="#2b170d" />
+        </linearGradient>
+
+        <!-- Снежный сугроб и дорожка -->
+        <radialGradient id="snowFieldGrad" cx="50%" cy="48%" r="55%">
+          <stop offset="0%" stop-color="#eef5ff" />
+          <stop offset="68%" stop-color="#c3d4ea" />
+          <stop offset="100%" stop-color="#849ab8" />
+        </radialGradient>
+        <radialGradient id="treeShadow" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="#0a1628" stop-opacity="0.58" />
+          <stop offset="100%" stop-color="#0a1628" stop-opacity="0" />
+        </radialGradient>
+        <radialGradient id="starHalo" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="#ffe88a" stop-opacity="0.72" />
+          <stop offset="45%" stop-color="#ffbe3b" stop-opacity="0.22" />
+          <stop offset="100%" stop-color="#ffbe3b" stop-opacity="0" />
+        </radialGradient>
+        <linearGradient id="starGrad" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#fff4b8" />
+          <stop offset="50%" stop-color="#ffd152" />
+          <stop offset="100%" stop-color="#e09019" />
+        </linearGradient>
+
+        <!-- Шары -->
+        <radialGradient id="ballRed" cx="35%" cy="32%" r="65%">
+          <stop offset="0%" stop-color="#ffb3c1" />
+          <stop offset="45%" stop-color="#e63950" />
+          <stop offset="100%" stop-color="#7d0f22" />
+        </radialGradient>
+        <radialGradient id="ballGold" cx="35%" cy="32%" r="65%">
+          <stop offset="0%" stop-color="#fff7c2" />
+          <stop offset="45%" stop-color="#f5b82e" />
+          <stop offset="100%" stop-color="#9c6209" />
+        </radialGradient>
+        <radialGradient id="ballBlue" cx="35%" cy="32%" r="65%">
+          <stop offset="0%" stop-color="#ccf0ff" />
+          <stop offset="45%" stop-color="#38a6e8" />
+          <stop offset="100%" stop-color="#124e82" />
+        </radialGradient>
+        <radialGradient id="ballPurple" cx="35%" cy="32%" r="65%">
+          <stop offset="0%" stop-color="#f2d1ff" />
+          <stop offset="45%" stop-color="#a855e8" />
+          <stop offset="100%" stop-color="#4e1980" />
+        </radialGradient>
+
+        <!-- Кузов ВАЗ-2108 («мурена» / тёмно-зелёный металлик) -->
+        <linearGradient id="ladaBodyGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#2c9e78" />
+          <stop offset="28%" stop-color="#177859" />
+          <stop offset="56%" stop-color="#0e5943" />
+          <stop offset="100%" stop-color="#08382a" />
+        </linearGradient>
+        <linearGradient id="ladaHoodSheen" x1="0" y1="0" x2="1" y2="0.2">
+          <stop offset="0%" stop-color="#55d4a8" stop-opacity="0.55" />
+          <stop offset="55%" stop-color="#26916f" stop-opacity="0.15" />
+          <stop offset="100%" stop-color="#0c4d3a" stop-opacity="0" />
+        </linearGradient>
+        <linearGradient id="ladaGlass" x1="0" y1="0" x2="0.3" y2="1">
+          <stop offset="0%" stop-color="#87c2db" stop-opacity="0.62" />
+          <stop offset="45%" stop-color="#1e3a4d" stop-opacity="0.82" />
+          <stop offset="100%" stop-color="#0a1621" stop-opacity="0.92" />
+        </linearGradient>
+        <linearGradient id="headlightBeam" x1="0" y1="0.5" x2="1" y2="0.5">
+          <stop offset="0%" stop-color="#fff4b8" stop-opacity="0.68" />
+          <stop offset="50%" stop-color="#ffd166" stop-opacity="0.22" />
+          <stop offset="100%" stop-color="#ffd166" stop-opacity="0" />
+        </linearGradient>
+        <linearGradient id="bumperGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#2d343d" />
+          <stop offset="48%" stop-color="#171b20" />
+          <stop offset="100%" stop-color="#0c0e11" />
+        </linearGradient>
+
+        <filter id="glowSoft" x="-30%" y="-30%" width="160%" height="160%">
+          <feGaussianBlur stdDeviation="3.5" result="blur" />
+          <feMerge>
+            <feMergeNode in="blur" />
+            <feMergeNode in="SourceGraphic" />
+          </feMerge>
+        </filter>
+      </defs>
+
+      <!-- Мягкий ореол вокруг верхушки и звезды -->
+      <circle cx="250" cy="108" r="68" fill="url(#starHalo)" />
+
+      <!-- 1. ЗАСНЕЖЕННАЯ ЭЛЛИПТИЧЕСКАЯ ДОРОЖКА -->
+      <g id="ground-layer">
+        <!-- Внешний сугроб -->
+        <ellipse cx="250" cy="456" rx="232" ry="66" fill="url(#snowFieldGrad)" />
+        <!-- Кольцо укатанной снежной дороги -->
+        <ellipse cx="250" cy="456" rx="188" ry="49" fill="none" stroke="#647891" stroke-width="29" opacity="0.55" />
+        <ellipse cx="250" cy="456" rx="188" ry="49" fill="none" stroke="#8fa6c2" stroke-width="22" opacity="0.5" />
+        <!-- Лёгкие колеи -->
+        <ellipse cx="250" cy="456" rx="188" ry="49" fill="none" stroke="#dde9f7" stroke-width="1.6" stroke-dasharray="14 14" opacity="0.65" />
+        <!-- Внутренний сугроб под ёлкой -->
+        <ellipse cx="250" cy="455" rx="134" ry="33" fill="#e8f1fc" />
+        <!-- Тень от ёлки на снегу -->
+        <ellipse cx="250" cy="453" rx="92" ry="20" fill="url(#treeShadow)" />
+      </g>
+
+      <!-- 2. ЗАДНИЙ СЛОЙ ДЛЯ ВАЗ-2108 (когда едет ЗА ёлкой) -->
+      <g id="car-layer-back"></g>
+
+      <!-- 3. ДЕТАЛИЗИРОВАННАЯ НОВОГОДНЯЯ ЁЛКА -->
+      <g id="tree-root" class="tree-anim">
+        <!-- Ствол -->
+        <path d="M236 452 L240 400 L260 400 L264 452 Z" fill="url(#trunkGrad)" />
+        <!-- Снежок у корней -->
+        <ellipse cx="250" cy="453" rx="34" ry="9" fill="#f3f8ff" />
+
+        <!-- Нижний 5-й ярус -->
+        <path d="M250 318
+                 L146 410 Q162 420 182 414 Q202 426 226 418 Q250 430 274 418 Q298 426 318 414 Q338 420 354 410 Z"
+              fill="url(#treeTier3)" stroke="#072b1c" stroke-width="1.2" stroke-linejoin="round" />
+        <!-- Снег на кончиках 5-го яруса -->
+        <path d="M148 408 Q162 417 177 411 M323 411 Q338 417 352 408 M208 416 Q220 421 232 416 M268 416 Q280 421 292 416"
+              stroke="#eef5ff" stroke-width="3.4" stroke-linecap="round" fill="none" opacity="0.88" />
+
+        <!-- 4-й ярус -->
+        <path d="M250 264
+                 L160 354 Q176 364 196 358 Q216 370 236 362 Q250 370 264 362 Q284 370 304 358 Q324 364 340 354 Z"
+              fill="url(#treeTier2)" stroke="#093322" stroke-width="1.2" stroke-linejoin="round" />
+        <path d="M162 352 Q176 360 190 355 M310 355 Q324 360 338 352 M224 362 Q236 367 248 362"
+              stroke="#eef5ff" stroke-width="3.2" stroke-linecap="round" fill="none" opacity="0.85" />
+
+        <!-- 3-й ярус -->
+        <path d="M250 212
+                 L178 298 Q194 307 212 301 Q230 312 250 305 Q270 312 288 301 Q306 307 322 298 Z"
+              fill="url(#treeTier1)" stroke="#0b3b27" stroke-width="1.2" stroke-linejoin="round" />
+        <path d="M180 296 Q192 303 206 298 M294 298 Q308 303 320 296"
+              stroke="#eef5ff" stroke-width="3" stroke-linecap="round" fill="none" opacity="0.82" />
+
+        <!-- 2-й ярус -->
+        <path d="M250 162
+                 L196 240 Q212 249 228 243 Q250 253 272 243 Q288 249 304 240 Z"
+              fill="url(#treeTier1)" stroke="#0d422c" stroke-width="1.2" stroke-linejoin="round" />
+        <path d="M198 238 Q210 245 222 240 M278 240 Q290 245 302 238"
+              stroke="#eef5ff" stroke-width="2.8" stroke-linecap="round" fill="none" opacity="0.82" />
+
+        <!-- 1-й верхний ярус -->
+        <path d="M250 112
+                 L214 182 Q230 190 250 185 Q270 190 286 182 Z"
+              fill="url(#treeTier1)" stroke="#0e4a32" stroke-width="1.2" stroke-linejoin="round" />
+        <path d="M216 180 Q228 186 240 182 M260 182 Q272 186 284 180"
+              stroke="#f2f8ff" stroke-width="2.5" stroke-linecap="round" fill="none" opacity="0.84" />
+
+        <!-- Гирлянды, мишура и ёлочные шары -->
+        <g id="garlands-group" class="garlands-anim">
+          <!-- Мишура / серпантин -->
+          <path d="M222 174 Q250 190 278 172" fill="none" stroke="#ffd166" stroke-width="2.2" stroke-dasharray="4 3" opacity="0.85" />
+          <path d="M204 232 Q250 258 296 228" fill="none" stroke="#dcecff" stroke-width="2.2" stroke-dasharray="4 3" opacity="0.8" />
+          <path d="M186 292 Q250 324 316 288" fill="none" stroke="#ffd166" stroke-width="2.3" stroke-dasharray="4 3" opacity="0.82" />
+          <path d="M166 350 Q250 390 334 348" fill="none" stroke="#dcecff" stroke-width="2.4" stroke-dasharray="5 3" opacity="0.78" />
+          <path d="M154 402 Q250 434 346 400" fill="none" stroke="#ffd166" stroke-width="2.5" stroke-dasharray="5 3" opacity="0.75" />
+
+          <!-- Разноцветные стеклянные шары с бликами -->
+          <g>
+            <circle cx="240" cy="172" r="5.5" fill="url(#ballRed)" />
+            <circle cx="238" cy="170" r="1.4" fill="#fff" opacity="0.85" />
+
+            <circle cx="264" cy="218" r="6.2" fill="url(#ballGold)" />
+            <circle cx="262" cy="216" r="1.6" fill="#fff" opacity="0.85" />
+
+            <circle cx="222" cy="226" r="6.2" fill="url(#ballBlue)" />
+            <circle cx="220" cy="224" r="1.6" fill="#fff" opacity="0.85" />
+
+            <circle cx="204" cy="282" r="7" fill="url(#ballRed)" />
+            <circle cx="201.5" cy="279.5" r="1.8" fill="#fff" opacity="0.85" />
+
+            <circle cx="254" cy="274" r="7.2" fill="url(#ballPurple)" />
+            <circle cx="251.5" cy="271.5" r="1.8" fill="#fff" opacity="0.85" />
+
+            <circle cx="294" cy="284" r="7" fill="url(#ballGold)" />
+            <circle cx="291.5" cy="281.5" r="1.8" fill="#fff" opacity="0.85" />
+
+            <circle cx="184" cy="342" r="7.8" fill="url(#ballGold)" />
+            <circle cx="181" cy="339" r="2" fill="#fff" opacity="0.85" />
+
+            <circle cx="232" cy="338" r="8" fill="url(#ballBlue)" />
+            <circle cx="229" cy="335" r="2" fill="#fff" opacity="0.85" />
+
+            <circle cx="278" cy="340" r="8" fill="url(#ballRed)" />
+            <circle cx="275" cy="337" r="2" fill="#fff" opacity="0.85" />
+
+            <circle cx="318" cy="342" r="7.5" fill="url(#ballPurple)" />
+            <circle cx="315.5" cy="339.5" r="1.9" fill="#fff" opacity="0.85" />
+
+            <circle cx="174" cy="396" r="8.2" fill="url(#ballBlue)" />
+            <circle cx="171" cy="393" r="2" fill="#fff" opacity="0.85" />
+
+            <circle cx="224" cy="400" r="8.5" fill="url(#ballRed)" />
+            <circle cx="221" cy="397" r="2.2" fill="#fff" opacity="0.85" />
+
+            <circle cx="274" cy="398" r="8.5" fill="url(#ballGold)" />
+            <circle cx="271" cy="395" r="2.2" fill="#fff" opacity="0.85" />
+
+            <circle cx="326" cy="396" r="8.2" fill="url(#ballRed)" />
+            <circle cx="323" cy="393" r="2" fill="#fff" opacity="0.85" />
+          </g>
+
+          <!-- Светящиеся огоньки гирлянды -->
+          <g filter="url(#glowSoft)">
+            <circle class="bulb-a" cx="232" cy="152" r="2.8" fill="#ffe066" />
+            <circle class="bulb-b" cx="266" cy="164" r="2.8" fill="#ff7aa2" />
+            <circle class="bulb-c" cx="248" cy="200" r="3" fill="#70e4ff" />
+            <circle class="bulb-a" cx="212" cy="212" r="3" fill="#ffe066" />
+            <circle class="bulb-b" cx="282" cy="236" r="3" fill="#ff8f66" />
+            <circle class="bulb-c" cx="236" cy="248" r="3" fill="#9effa9" />
+            <circle class="bulb-a" cx="192" cy="272" r="3.2" fill="#70e4ff" />
+            <circle class="bulb-b" cx="230" cy="296" r="3.2" fill="#ffe066" />
+            <circle class="bulb-c" cx="272" cy="298" r="3.2" fill="#ff7aa2" />
+            <circle class="bulb-a" cx="308" cy="274" r="3.2" fill="#9effa9" />
+            <circle class="bulb-b" cx="174" cy="330" r="3.4" fill="#ffe066" />
+            <circle class="bulb-c" cx="208" cy="356" r="3.4" fill="#ff7aa2" />
+            <circle class="bulb-a" cx="256" cy="364" r="3.4" fill="#70e4ff" />
+            <circle class="bulb-b" cx="298" cy="356" r="3.4" fill="#ffe066" />
+            <circle class="bulb-c" cx="330" cy="330" r="3.4" fill="#ff8f66" />
+            <circle class="bulb-a" cx="162" cy="386" r="3.5" fill="#9effa9" />
+            <circle class="bulb-b" cx="198" cy="408" r="3.5" fill="#ffe066" />
+            <circle class="bulb-c" cx="250" cy="414" r="3.6" fill="#ff7aa2" />
+            <circle class="bulb-a" cx="300" cy="408" r="3.5" fill="#70e4ff" />
+            <circle class="bulb-b" cx="338" cy="386" r="3.5" fill="#ffe066" />
+          </g>
+        </g>
+
+        <!-- Золотая звезда на макушке -->
+        <g class="star-pulse" filter="url(#glowSoft)">
+          <polygon
+            points="250,82 256.5,98 274,98.5 260,109 265,126 250,116 235,126 240,109 226,98.5 243.5,98"
+            fill="url(#starGrad)" stroke="#fff3b0" stroke-width="1" />
+        </g>
+
+        <!-- Подарки у основания ёлки -->
+        <g id="gifts-group" class="gifts-anim">
+          <!-- Левый красный подарок -->
+          <g transform="translate(194, 424)">
+            <rect x="0" y="6" width="32" height="24" rx="2" fill="#d93848" stroke="#851722" stroke-width="1" />
+            <rect x="-2" y="0" width="36" height="8" rx="1.5" fill="#ed4758" stroke="#851722" stroke-width="1" />
+            <rect x="13" y="0" width="6" height="30" fill="#ffd166" />
+            <path d="M16 0 C8 -8 2 -2 12 2 M16 0 C24 -8 30 -2 20 2" fill="none" stroke="#ffd166" stroke-width="2.6" stroke-linecap="round" />
+          </g>
+          <!-- Маленький золотой подарок впереди слева -->
+          <g transform="translate(222, 434)">
+            <rect x="0" y="5" width="24" height="20" rx="2" fill="#e8a825" stroke="#8a5f08" stroke-width="1" />
+            <rect x="-1.5" y="0" width="27" height="6.5" rx="1.2" fill="#f7c245" stroke="#8a5f08" stroke-width="1" />
+            <rect x="9.5" y="0" width="5" height="25" fill="#d93848" />
+            <path d="M12 0 C6 -6 2 -1 9 2 M12 0 C18 -6 22 -1 15 2" fill="none" stroke="#d93848" stroke-width="2.2" stroke-linecap="round" />
+          </g>
+          <!-- Правый синий подарок -->
+          <g transform="translate(264, 422)">
+            <rect x="0" y="6" width="36" height="27" rx="2" fill="#2e7fd6" stroke="#16467d" stroke-width="1" />
+            <rect x="-2" y="0" width="40" height="8.5" rx="1.5" fill="#4295eb" stroke="#16467d" stroke-width="1" />
+            <rect x="15" y="0" width="6" height="33" fill="#e6f2ff" />
+            <path d="M18 0 C10 -9 3 -2 14 2 M18 0 C26 -9 33 -2 22 2" fill="none" stroke="#e6f2ff" stroke-width="2.6" stroke-linecap="round" />
+          </g>
+          <!-- Небольшой зелёный подарок справа -->
+          <g transform="translate(294, 436)">
+            <rect x="0" y="4" width="22" height="18" rx="1.8" fill="#238c67" stroke="#0d4230" stroke-width="1" />
+            <rect x="-1.5" y="0" width="25" height="5.5" rx="1.2" fill="#32ab80" stroke="#0d4230" stroke-width="1" />
+            <rect x="8.5" y="0" width="5" height="22" fill="#ffd166" />
+          </g>
+        </g>
+      </g>
+
+      <!-- 4. ПЕРЕДНИЙ СЛОЙ ДЛЯ ВАЗ-2108 (когда едет ПЕРЕД ёлкой и подарками) -->
+      <g id="car-layer-front"></g>
+
+      <!-- 5. РЕАЛИСТИЧНАЯ ВЕКТОРНАЯ ЗЕЛЁНАЯ ВАЗ-2108 («мурена», вид сбоку, смотрит вправо) -->
+      <g id="lada-2108" style="display:none;">
+        <!-- Мягкая тень под машиной -->
+        <ellipse cx="0" cy="2" rx="60" ry="8" fill="rgba(8, 14, 24, 0.56)" />
+
+        <g id="lada-body">
+          <!-- Конусный луч тёплого света от передней фары -->
+          <polygon id="lada-beam" points="62,-23 158,-47 158,3 62,-15" fill="url(#headlightBeam)" />
+
+          <!-- Выхлопная труба -->
+          <rect x="-66" y="-11.5" width="12" height="3.8" rx="1" fill="#5b6673" stroke="#1e242b" stroke-width="0.6" />
+
+          <!-- Узнаваемый чёрный пластиковый спойлер-козырёк на крышке багажника -->
+          <path d="M-49 -44.5 L-59 -49.5 L-45 -50 L-39 -44.5 Z" fill="#181c22" stroke="#090b0e" stroke-width="0.8" />
+
+          <!-- Клиновидный 3-дверный кузов ВАЗ-2108 -->
+          <path d="M-61 -11.5
+                   L-61 -25.5
+                   L-57 -33
+                   L-48.5 -44.5
+                   L-43 -46.2
+                   L-8 -47.2
+                   L14 -45.8
+                   L29.5 -29.2
+                   L60 -24.5
+                   L62 -16
+                   L61 -11.5
+                   Z"
+                fill="url(#ladaBodyGrad)" stroke="#06291e" stroke-width="1.35" stroke-linejoin="round" />
+
+          <!-- Верхний металлик-блик на капоте и крыше -->
+          <path d="M30 -28.6 L59 -24.1 L59 -21 L28 -25.5 Z" fill="url(#ladaHoodSheen)" />
+          <path d="M-42 -45.4 L-8 -46.4 L13 -45.1" stroke="#62d9b0" stroke-width="1.6" stroke-linecap="round" fill="none" opacity="0.65" />
+
+          <!-- Ребро жёсткости по всему борту -->
+          <path d="M-59 -25.8 L59 -21.2" stroke="#3db88f" stroke-width="1" opacity="0.48" />
+          <path d="M-59 -24.6 L59 -20" stroke="#052118" stroke-width="0.85" opacity="0.55" />
+
+          <!-- Заднее боковое стекло и силуэт салона -->
+          <path d="M-45.5 -41.5 L-38.5 -42.4 L-11 -43.5 L-11 -29 L-42 -29.5 Z"
+                fill="url(#ladaGlass)" stroke="#13171c" stroke-width="1.8" stroke-linejoin="round" />
+          <!-- Силуэт заднего подголовника -->
+          <rect x="-35" y="-36.5" width="6.5" height="7" rx="2" fill="#0d1721" opacity="0.72" />
+
+          <!-- Длинное стекло передней двери с уплотнителем -->
+          <path d="M-7 -43.5 L12.2 -42.6 L24.5 -29.2 L-7 -29 Z"
+                fill="url(#ladaGlass)" stroke="#13171c" stroke-width="1.8" stroke-linejoin="round" />
+          <!-- Силуэт переднего подголовника и руля -->
+          <rect x="-1.5" y="-38" width="7" height="8.5" rx="2.2" fill="#0d1721" opacity="0.72" />
+          <line x1="17" y1="-29" x2="14" y2="-35.5" stroke="#0c131a" stroke-width="2.2" stroke-linecap="round" opacity="0.78" />
+
+          <!-- Стекло-блики -->
+          <path d="M-34 -41 L-24 -30 M-20 -41.5 L-12 -32 M0 -41.5 L11 -30"
+                stroke="rgba(215, 242, 255, 0.34)" stroke-width="1.6" stroke-linecap="round" />
+
+          <!-- Широкая узнаваемая задняя стойка (C-pillar) -->
+          <path d="M-57 -33 L-48.5 -44.5 L-44 -43.5 L-50.5 -30 Z" fill="#106149" opacity="0.5" />
+
+          <!-- Расшивки длинной передней двери 2108 -->
+          <line x1="-9" y1="-44.5" x2="-9" y2="-11.5" stroke="#052118" stroke-width="1.35" />
+          <line x1="25.5" y1="-29" x2="25.5" y2="-12" stroke="#052118" stroke-width="1.1" />
+          <!-- Крышка двери багажника -->
+          <line x1="-56.5" y1="-32" x2="-58" y2="-16" stroke="#052118" stroke-width="1" />
+
+          <!-- Чёрная ручка двери -->
+          <rect x="-5.5" y="-24.8" width="8" height="2.6" rx="0.8" fill="#161a1f" />
+          <rect x="-4" y="-24.1" width="5" height="0.8" fill="#3a434d" />
+
+          <!-- Горловина бензобака сзади -->
+          <circle cx="-46" cy="-23.5" r="2.6" fill="#0d523e" stroke="#06261c" stroke-width="0.9" />
+
+          <!-- Треугольное боковое зеркало -->
+          <path d="M18.5 -29.2 L23.5 -34.2 L27.8 -33.6 L27.8 -28 L20.5 -28 Z" fill="#15191e" stroke="#090b0e" stroke-width="0.7" />
+
+          <!-- Характерный чёрный нижний молдинг вдоль всего борта -->
+          <rect x="-61" y="-18.8" width="122" height="3.2" fill="#171b21" />
+          <line x1="-61" y1="-18.8" x2="61" y2="-18.8" stroke="#3c444f" stroke-width="0.6" />
+
+          <!-- Повторитель поворотника на переднем крыле -->
+          <rect x="30.5" y="-22" width="3.8" height="2" rx="0.6" fill="#f97316" stroke="#6e2e06" stroke-width="0.4" />
+
+          <!-- Прямоугольная передняя фара + поворотник -->
+          <rect id="lada-headlight" x="56.5" y="-23.5" width="5.8" height="5.5" rx="0.8" fill="#fff4bd" stroke="#252c33" stroke-width="0.8" />
+          <rect x="56.2" y="-18" width="5.5" height="2.6" rx="0.5" fill="#f97316" />
+
+          <!-- Узнаваемый задний фонарь (красный / оранжевый / белый) -->
+          <g>
+            <rect x="-62.2" y="-25" width="3.4" height="3.5" rx="0.5" fill="#e63946" />
+            <rect x="-62.2" y="-21.5" width="3.4" height="2.3" rx="0.3" fill="#f97316" />
+            <rect x="-62.2" y="-19.2" width="3.4" height="2.2" rx="0.4" fill="#e8eef5" />
+          </g>
+
+          <!-- Массивные чёрные рельефные бамперы -->
+          <rect x="51.5" y="-14.2" width="13.5" height="5.8" rx="1.8" fill="url(#bumperGrad)" stroke="#090b0e" stroke-width="0.7" />
+          <rect x="-65.5" y="-14.2" width="13.5" height="5.8" rx="1.8" fill="url(#bumperGrad)" stroke="#090b0e" stroke-width="0.7" />
+
+          <!-- Колёсные арки -->
+          <path d="M-49 -11.5 A13.2 13.2 0 0 1 -22.6 -11.5" fill="#080b0e" />
+          <path d="M23.6 -11.5 A13.2 13.2 0 0 1 50 -11.5" fill="#080b0e" />
+
+          <!-- Заднее колесо (штампованный серый диск с отверстиями и колпачком) -->
+          <g transform="translate(-35.8, -10.2)">
+            <g id="wheel-rear">
+              <circle cx="0" cy="0" r="11.2" fill="#171b20" stroke="#2d343d" stroke-width="1.3" />
+              <circle cx="0" cy="0" r="6.8" fill="#c7d0d9" stroke="#75808c" stroke-width="0.9" />
+              <!-- Отверстия штампованного диска -->
+              <circle cx="0" cy="-4.3" r="1.15" fill="#323a42" />
+              <circle cx="3.7" cy="-2.1" r="1.15" fill="#323a42" />
+              <circle cx="3.7" cy="2.1" r="1.15" fill="#323a42" />
+              <circle cx="0" cy="4.3" r="1.15" fill="#323a42" />
+              <circle cx="-3.7" cy="2.1" r="1.15" fill="#323a42" />
+              <circle cx="-3.7" cy="-2.1" r="1.15" fill="#323a42" />
+              <!-- Колпачок ступицы -->
+              <circle cx="0" cy="0" r="2.1" fill="#1f252c" />
+            </g>
+          </g>
+
+          <!-- Переднее колесо (штампованный серый диск) -->
+          <g transform="translate(36.8, -10.2)">
+            <g id="wheel-front">
+              <circle cx="0" cy="0" r="11.2" fill="#171b20" stroke="#2d343d" stroke-width="1.3" />
+              <circle cx="0" cy="0" r="6.8" fill="#c7d0d9" stroke="#75808c" stroke-width="0.9" />
+              <circle cx="0" cy="-4.3" r="1.15" fill="#323a42" />
+              <circle cx="3.7" cy="-2.1" r="1.15" fill="#323a42" />
+              <circle cx="3.7" cy="2.1" r="1.15" fill="#323a42" />
+              <circle cx="0" cy="4.3" r="1.15" fill="#323a42" />
+              <circle cx="-3.7" cy="2.1" r="1.15" fill="#323a42" />
+              <circle cx="-3.7" cy="-2.1" r="1.15" fill="#323a42" />
+              <circle cx="0" cy="0" r="2.1" fill="#1f252c" />
+            </g>
+          </g>
+        </g>
+
+        <!-- Облачко «БИП-БИП!» над крышей при сигнале -->
+        <g id="horn-bubble" transform="translate(0, -68)" style="display:none;">
+          <rect x="-42" y="-13" width="84" height="24" rx="11" fill="rgba(12,18,30,0.92)" stroke="#ffd166" stroke-width="1.8" />
+          <text x="0" y="3" text-anchor="middle" fill="#ffd166" font-size="11.5" font-weight="700" letter-spacing="0.06em">БИП-БИП!</text>
+        </g>
+      </g>
+
+      <!-- Слой для колечек дыма из выхлопной трубы -->
+      <g id="smoke-layer"></g>
+    </svg>
+  </main>
+
+  <nav class="controls" aria-label="Управление сценой">
+    <button class="btn" id="toggleBtn" type="button">⏸ Пауза</button>
+    <button class="btn" id="speedBtn" type="button">⚡ x1</button>
+    <button class="btn btn-horn" id="hornBtn" type="button">📯 Сигнал</button>
+    <button class="btn" id="replayBtn" type="button">↻ Повторить</button>
+  </nav>
+
+  <script>
+    (function () {
+      const fxCanvas = document.getElementById('fx-canvas');
+      const fxCtx = fxCanvas.getContext('2d');
+      const stage = document.getElementById('stage');
+
+      const carNode = document.getElementById('lada-2108');
+      const carBody = document.getElementById('lada-body');
+      const carBackLayer = document.getElementById('car-layer-back');
+      const carFrontLayer = document.getElementById('car-layer-front');
+      const wheelRear = document.getElementById('wheel-rear');
+      const wheelFront = document.getElementById('wheel-front');
+      const headlight = document.getElementById('lada-headlight');
+      const beam = document.getElementById('lada-beam');
+      const hornBubble = document.getElementById('horn-bubble');
+      const smokeLayer = document.getElementById('smoke-layer');
+
+      const treeRoot = document.getElementById('tree-root');
+      const garlandsGroup = document.getElementById('garlands-group');
+      const giftsGroup = document.getElementById('gifts-group');
+
+      const toggleBtn = document.getElementById('toggleBtn');
+      const speedBtn = document.getElementById('speedBtn');
+      const hornBtn = document.getElementById('hornBtn');
+      const replayBtn = document.getElementById('replayBtn');
+
+      const SVG_NS = 'http://www.w3.org/2000/svg';
+
+      /* -------------------------------------------------------------
+       * Состояние анимации
+       * ----------------------------------------------------------- */
+      let width = 0;
+      let height = 0;
+      let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+      let paused = false;
+      let speedMult = 1;
+      let angle = 0.72;
+      let wheelRot = 0;
+      let hornTimer = 0;
+      let lastTime = 0;
+      let elapsed = 0;
+      let isCurrentlyBehind = null;
+
+      // Эллиптическая дорожка в координатах viewBox="0 0 500 580"
+      const CX = 250;
+      const CY = 456;
+      const RX = 188;
+      const RY = 49;
+
+      // Частицы: снежинки, искры, колечки дыма
+      const snowflakes = [];
+      const sparks = [];
+      const smokePuffs = [];
+
+      /* -------------------------------------------------------------
+       * Инициализация падающего снега
+       * ----------------------------------------------------------- */
+      function initSnow() {
+        snowflakes.length = 0;
+        const count = Math.min(110, Math.max(55, Math.floor((window.innerWidth * window.innerHeight) / 8500)));
+        for (let i = 0; i < count; i++) {
+          snowflakes.push({
+            x: Math.random() * width,
+            y: Math.random() * height,
+            r: 0.9 + Math.random() * 2.2,
+            vy: 18 + Math.random() * 34,
+            vx: (Math.random() - 0.5) * 14,
+            phase: Math.random() * Math.PI * 2,
+            alpha: 0.35 + Math.random() * 0.55
+          });
+        }
+      }
+
+      function resize() {
+        width = window.innerWidth;
+        height = window.innerHeight;
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        fxCanvas.width = Math.floor(width * dpr);
+        fxCanvas.height = Math.floor(height * dpr);
+        fxCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        initSnow();
+      }
+
+      /* -------------------------------------------------------------
+       * Вспышка золотых и снежных искр по тапу/клику
+       * ----------------------------------------------------------- */
+      function spawnBurst(x, y, count) {
+        const cols = ['#ffd166', '#fff3b0', '#ffffff', '#c8e4ff', '#ffe08a'];
+        for (let i = 0; i < count; i++) {
+          const a = Math.random() * Math.PI * 2;
+          const v = 35 + Math.random() * 125;
+          sparks.push({
+            x,
+            y,
+            vx: Math.cos(a) * v,
+            vy: Math.sin(a) * v - 30,
+            r: 1.8 + Math.random() * 2.8,
+            life: 0.75 + Math.random() * 0.55,
+            maxLife: 1.3,
+            color: cols[Math.floor(Math.random() * cols.length)]
+          });
+        }
+      }
+
+      /* -------------------------------------------------------------
+       * Колечки дыма из выхлопной трубы ВАЗ-2108
+       * ----------------------------------------------------------- */
+      function spawnSmoke(x, y, facingRight, carScale) {
+        const el = document.createElementNS(SVG_NS, 'circle');
+        const r = 2.8 * carScale;
+        el.setAttribute('cx', x.toFixed(1));
+        el.setAttribute('cy', y.toFixed(1));
+        el.setAttribute('r', r.toFixed(1));
+        el.setAttribute('fill', 'none');
+        el.setAttribute('stroke', '#dce8f8');
+        el.setAttribute('stroke-width', (1.4 * carScale).toFixed(2));
+        el.setAttribute('opacity', '0.45');
+        smokeLayer.appendChild(el);
+        smokePuffs.push({
+          el,
+          x,
+          y,
+          vx: (facingRight ? -26 : 26) + (Math.random() - 0.5) * 12,
+          vy: -16 - Math.random() * 14,
+          r,
+          life: 0.85,
+          maxLife: 0.85
+        });
+      }
+
+      /* -------------------------------------------------------------
+       * Главный цикл анимации
+       * ----------------------------------------------------------- */
+      function tick(now) {
+        if (!lastTime) lastTime = now;
+        const dt = Math.min((now - lastTime) / 1000, 0.05);
+        lastTime = now;
+        elapsed += dt;
+
+        // 1. Фон: снег и искры на canvas
+        fxCtx.clearRect(0, 0, width, height);
+
+        for (let i = 0; i < snowflakes.length; i++) {
+          const s = snowflakes[i];
+          s.y += s.vy * dt;
+          s.x += (s.vx + Math.sin(elapsed * 0.9 + s.phase) * 10) * dt;
+          if (s.y > height + 6) {
+            s.y = -6;
+            s.x = Math.random() * width;
+          }
+          if (s.x < -8) s.x = width + 8;
+          if (s.x > width + 8) s.x = -8;
+
+          fxCtx.globalAlpha = s.alpha;
+          fxCtx.fillStyle = '#eef5ff';
+          fxCtx.beginPath();
+          fxCtx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+          fxCtx.fill();
+        }
+
+        for (let i = sparks.length - 1; i >= 0; i--) {
+          const p = sparks[i];
+          p.life -= dt;
+          if (p.life <= 0) {
+            sparks.splice(i, 1);
+            continue;
+          }
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.vy += 88 * dt;
+          const a = Math.max(0, p.life / p.maxLife);
+          fxCtx.globalAlpha = a;
+          fxCtx.fillStyle = p.color;
+          fxCtx.shadowColor = p.color;
+          fxCtx.shadowBlur = 9;
+          fxCtx.beginPath();
+          fxCtx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+          fxCtx.fill();
+        }
+        fxCtx.shadowBlur = 0;
+        fxCtx.globalAlpha = 1;
+
+        // 2. Движение ВАЗ-2108 по эллиптической дорожке
+        if (!paused) {
+          angle += dt * 0.86 * speedMult;
+          wheelRot += dt * 430 * speedMult;
+        }
+
+        const sinA = Math.sin(angle);
+        const cosA = Math.cos(angle);
+        const x = CX + cosA * RX;
+        const y = CY + sinA * RY;
+        const isBehind = sinA < 0;
+        const facingRight = -sinA >= 0;
+
+        // Надёжное перекрытие слоёв (за ёлкой / перед стволом и подарками)
+        if (isBehind !== isCurrentlyBehind) {
+          isCurrentlyBehind = isBehind;
+          if (isBehind) {
+            carBackLayer.appendChild(carNode);
+          } else {
+            carFrontLayer.appendChild(carNode);
+          }
+        }
+
+        const depthT = (sinA + 1) / 2;
+        const carScale = 0.72 + depthT * 0.34;
+        const sx = facingRight ? carScale : -carScale;
+
+        carNode.style.display = 'inline';
+        carNode.setAttribute('transform', `translate(${x.toFixed(1)}, ${y.toFixed(1)}) scale(${sx.toFixed(3)}, ${carScale.toFixed(3)})`);
+        carNode.style.opacity = isBehind ? (0.8 + depthT * 0.2).toFixed(2) : '1';
+
+        // Вращение колёс пропорционально скорости
+        wheelRear.setAttribute('transform', `rotate(${wheelRot.toFixed(1)})`);
+        wheelFront.setAttribute('transform', `rotate(${wheelRot.toFixed(1)})`);
+
+        // Лёгкое покачивание кузова и реакция на «Сигнал»
+        let bumpY = paused ? 0 : Math.sin(elapsed * 18 * speedMult) * 1.05;
+        if (hornTimer > 0) {
+          hornTimer = Math.max(0, hornTimer - dt);
+          bumpY -= Math.abs(Math.sin(hornTimer * 20)) * 9;
+          const flash = Math.floor(hornTimer * 14) % 2 === 0;
+          headlight.setAttribute('fill', flash ? '#ffffff' : '#fff4bd');
+          beam.setAttribute('opacity', flash ? '1' : '0.4');
+          hornBubble.style.display = 'inline';
+          hornBubble.setAttribute('transform', `translate(0, -68) scale(${facingRight ? 1 : -1}, 1)`);
+        } else {
+          headlight.setAttribute('fill', '#fff4bd');
+          beam.setAttribute('opacity', '0.82');
+          hornBubble.style.display = 'none';
+        }
+        carBody.setAttribute('transform', `translate(0, ${bumpY.toFixed(2)})`);
+
+        // Колечки дыма из выхлопной трубы
+        if (!paused && Math.random() < 0.24 * speedMult) {
+          const tailX = x + (facingRight ? -64 : 64) * carScale;
+          const tailY = y + (-9.5 + bumpY) * carScale;
+          spawnSmoke(tailX, tailY, facingRight, carScale);
+        }
+
+        for (let i = smokePuffs.length - 1; i >= 0; i--) {
+          const sm = smokePuffs[i];
+          sm.life -= dt;
+          if (sm.life <= 0) {
+            sm.el.remove();
+            smokePuffs.splice(i, 1);
+            continue;
+          }
+          sm.x += sm.vx * dt;
+          sm.y += sm.vy * dt;
+          sm.r += dt * 7.5;
+          const a = sm.life / sm.maxLife;
+          sm.el.setAttribute('cx', sm.x.toFixed(1));
+          sm.el.setAttribute('cy', sm.y.toFixed(1));
+          sm.el.setAttribute('r', sm.r.toFixed(1));
+          sm.el.setAttribute('opacity', (a * 0.45).toFixed(2));
+        }
+
+        requestAnimationFrame(tick);
+      }
+
+      /* -------------------------------------------------------------
+       * Обработчики кнопок и тапов
+       * ----------------------------------------------------------- */
+      stage.addEventListener('pointerdown', (e) => {
+        spawnBurst(e.clientX, e.clientY, 16);
+      });
+
+      toggleBtn.addEventListener('click', () => {
+        paused = !paused;
+        toggleBtn.textContent = paused ? '▶ Ехать' : '⏸ Пауза';
+        toggleBtn.classList.toggle('active', paused);
+      });
+
+      speedBtn.addEventListener('click', () => {
+        speedMult = speedMult === 1 ? 2 : 1;
+        speedBtn.textContent = speedMult === 2 ? '⚡ x2' : '⚡ x1';
+        speedBtn.classList.toggle('active', speedMult === 2);
+      });
+
+      hornBtn.addEventListener('click', () => {
+        hornTimer = 1.25;
+        spawnBurst(width * 0.5, height * 0.65, 10);
+      });
+
+      replayBtn.addEventListener('click', () => {
+        treeRoot.classList.remove('tree-anim');
+        garlandsGroup.classList.remove('garlands-anim');
+        giftsGroup.classList.remove('gifts-anim');
+        void treeRoot.offsetWidth;
+        treeRoot.classList.add('tree-anim');
+        garlandsGroup.classList.add('garlands-anim');
+        giftsGroup.classList.add('gifts-anim');
+        spawnBurst(width * 0.5, height * 0.4, 16);
+      });
+
+      window.addEventListener('resize', resize);
+
+      window.onload = function () {
+        resize();
+        requestAnimationFrame(tick);
+      };
+    })();
+  </script>
+</body>
+</html>
